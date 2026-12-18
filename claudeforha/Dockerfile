@@ -3,7 +3,7 @@
 # Claude Code itself is NOT included in the image (it is proprietary software that cannot be
 # redistributed): the add-on downloads it on first start with Anthropic's official installer
 # (https://claude.ai/install.sh) into /data/claude-code.
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 # Set by the Supervisor / CI (amd64, aarch64)
 ARG BUILD_ARCH=amd64
@@ -13,7 +13,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl git openssh-client expect tini jq ripgrep \
-        procps less nano tzdata sqlite3 iputils-ping netcat-openbsd dnsutils \
+        procps less nano tzdata sqlite3 iputils-ping netcat-openbsd bind9-dnsutils \
         mosquitto-clients \
         python3 python3-flask python3-waitress python3-pexpect python3-yaml python3-websocket \
     && rm -rf /var/lib/apt/lists/*

@@ -1,5 +1,5 @@
 name: Claude Code Remote (unofficial)
-version: "0.2.0"
+version: "0.2.1"
 slug: claudeforha
 description: Talk to your Home Assistant from claude.ai/code or the Claude app, using Claude Code Remote Control
 url: https://github.com/urri34/ha-addons/tree/main/claudeforha

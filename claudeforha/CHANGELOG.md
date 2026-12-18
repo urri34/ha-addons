@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+- **Cleaner Remote Control log.** Claude Code redraws its status block in place; each redraw used to add the
+  whole block again ("Connected", "Capacity", the session link…) to the Dashboard output and the add-on log.
+  Now only lines that actually change are logged.
+- Image based on **Debian 13 (trixie)** instead of Debian 12: Python 3.13, Flask 3.1, OpenSSH 10, git 2.47,
+  newer `jq`, `ripgrep`, `sqlite3` and `mosquitto_pub`/`mosquitto_sub`.
+- Restoring a backup now uses Python's safe `tar` extraction filter, on top of the existing checks.
+- CI: GitHub Actions updated to their Node 24 versions.
+
 ## 0.2.0
 - **English and Catalan.** The web UI, server messages and the default `CLAUDE.md` are now translated
   (`rootfs/app/i18n/*.json`). The language follows the browser or can be chosen in Settings → Language.

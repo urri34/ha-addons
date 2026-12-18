@@ -11,6 +11,7 @@ Outside /config (not in the config backup nor in HA backups):
                       (the published image does not bundle it) and updated from the web UI
 """
 import base64
+import codecs
 import collections
 import hashlib
 import io
@@ -56,6 +57,9 @@ BLOCKED_ENV = {
 }
 ENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 ANSI_RE = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]")
+# Cursor up / previous line / erase to end of screen / clear screen / home: the terminal UI is redrawing
+REDRAW_RE = re.compile(r"\x1b\[\d*[AF]|\x1b\[[02]?J|\x1b\[H")
+LEAD_SYMBOLS_RE = re.compile(r"^[^\w\[(]+")
 URL_RE = re.compile(r"https://[^\s\x07\x1b\"'<>]+")
 
 DEFAULTS = {
@@ -409,20 +413,35 @@ class RemoteControl:
         threading.Thread(target=self._reader, args=(self.proc,), daemon=True).start()
 
     def _reader(self, p):
+        # Claude Code's terminal UI redraws its status block in place (cursor up + erase line, then the
+        # whole block again). Each redraw is a "frame": only lines that were not in the previous frame are
+        # logged, so an identical redraw adds nothing and a real change (Connected -> Reconnecting ->
+        # Connected) is logged every time.
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         partial = ""
+        prev_frame, cur_frame = set(), set()
+
+        def handle(raw):
+            nonlocal prev_frame, cur_frame
+            if REDRAW_RE.search(raw) and cur_frame:
+                prev_frame, cur_frame = cur_frame, set()
+            line = strip_ansi(raw).rstrip("\r").split("\r")[-1].strip()
+            if not line:
+                return
+            key = LEAD_SYMBOLS_RE.sub("", line)  # ignore the spinner / status icon at the start
+            if key not in prev_frame and key not in cur_frame:
+                self._add(line)
+            cur_frame.add(key)
+
         while True:
             chunk = p.stdout.read1(4096) if hasattr(p.stdout, "read1") else p.stdout.read(4096)
             if not chunk:
                 break
-            text = partial + strip_ansi(chunk.decode("utf-8", errors="replace"))
-            parts = text.split("\n")
+            parts = (partial + decoder.decode(chunk)).split("\n")
             partial = parts.pop()
-            for line in parts:
-                line = line.rstrip("\r").split("\r")[-1].strip()
-                if line:
-                    self._add(line)
-        if partial.strip():
-            self._add(partial.strip())
+            for raw in parts:
+                handle(raw)
+        handle(partial + decoder.decode(b"", final=True))
         code = p.wait()
         with self.lock:
             if p is not self.proc:
@@ -1375,7 +1394,7 @@ def backup_restore():
                 members.append(m)
             rc.stop()
             for m in members:
-                tar.extract(m, CONFIG)
+                tar.extract(m, CONFIG, filter="data")
     except Exception as e:
         flash(t("backup.restore_fail", err=e), "error")
         return redirect(url_for("backup"))
